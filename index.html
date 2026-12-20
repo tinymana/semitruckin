@@ -34,9 +34,9 @@ const BONUS_WORD = 'NINTENDO';   // any word works; the HUD and pickups follow i
 const LAPS = 3;
 const TOP = 640, ACCEL = 600;    // player's base top speed (ground units/s) and pull
 const RIVALS = [
-  { name: 'BLUE',   row: 4, hue: 213, top: 535, skill: .65, aggro: .10, lane: -80 },
-  { name: 'YELLOW', row: 5, hue: 46,  top: 612, skill: .95, aggro: 1.0, lane: 20 },
-  { name: 'GREEN',  row: 6, hue: 122, top: 552, skill: .80, aggro: .25, lane: 80 },
+  { name: 'BLUE',   row: 4, hue: 213, top: 522, skill: .65, boosts: 0, aggro: .10, lane: -80 },
+  { name: 'YELLOW', row: 5, hue: 46,  top: 604, skill: .95, boosts: .5, aggro: 1.0, lane: 20 },
+  { name: 'GREEN',  row: 6, hue: 122, top: 536, skill: .80, boosts: .2, aggro: .25, lane: 80 },
 ];
 
 // ---------- Constants ----------
@@ -162,11 +162,12 @@ const Snd = {
 // ===================================================================
 // TRACKS. Corner points on a (u,v) grid of 100 units; the grid is rotated
 // 45 degrees, so u runs to the SE on screen and v runs to the SW.
+// pace scales the rivals' top speed on that track (higher = harder).
 // ===================================================================
 const TRACKS = [
-  { name: 'DIESEL MEADOWS', theme: 'grass', seed: 11, pts: [[0, 26], [0, 0], [34, 0], [34, 14], [21, 14], [21, 26]] },
-  { name: 'BUZZARD FLATS', theme: 'desert', seed: 29, pts: [[12, 28], [24, 28], [30, 22], [44, 22], [44, 8], [28, 8], [20, 0], [0, 0], [0, 16], [12, 16]] },
-  { name: 'BLACK ICE PASS', theme: 'snow', seed: 47, pts: [[0, 41], [0, 0], [30, 0], [30, 12], [15, 12], [15, 23], [36, 23], [36, 35], [26, 35], [20, 41]] },
+  { name: 'DIESEL MEADOWS', theme: 'grass', pace: 0.945, seed: 11, pts: [[0, 26], [0, 0], [34, 0], [34, 14], [21, 14], [21, 26]] },
+  { name: 'BUZZARD FLATS', theme: 'desert', pace: 0.885, seed: 29, pts: [[12, 28], [24, 28], [30, 22], [44, 22], [44, 8], [28, 8], [20, 0], [0, 0], [0, 16], [12, 16]] },
+  { name: 'BLACK ICE PASS', theme: 'snow', pace: 0.925, seed: 47, pts: [[0, 41], [0, 0], [30, 0], [30, 12], [15, 12], [15, 23], [36, 23], [36, 35], [26, 35], [20, 41]] },
 ];
 const THEMES = {
   grass:  { base: '#3f8f3c', specks: ['#4da348', '#357d35', '#5bb352', '#2f7030'], run: '#5f9a45', runSpeck: ['#6fab50', '#50863c', '#8a8a4c'], road: '#5a5c68', roadSpeck: ['#545662', '#62646f', '#4e505b'], wall: ['#e9e4d4', '#d2453c'], top: ['#fffbee', '#ee6a5c'], props: ['tree', 'tree', 'tree', 'bush', 'rock'] },
@@ -388,7 +389,7 @@ function say(s, color = '#ffd84a', dur = 1.6) { if (!G.attract) G.msg = { s, col
 // ===================================================================
 const onRoad = t => Math.abs(t.lat) < HW + 22;
 function topSpeed(t) {
-  let v = t.isPlayer ? TOP * (1 + G.rig * .06) : t.rv.top * (.97 + Math.floor(G.stage / TRACKS.length) * .05 + (G.stage % TRACKS.length) * .02);
+  let v = t.isPlayer ? TOP * (1 + G.rig * .06) : t.rv.top * (T.def.pace + Math.floor(G.stage / TRACKS.length) * .05);
   if (!t.isPlayer && !G.attract) { const gap = player.prog - t.prog; v *= 1 + clamp(gap / (gap < 0 ? 7000 : 9000), -.2, t.rv.name === 'YELLOW' ? .13 : .08); }
   if (t.fury > 0) v *= 1.38; if (t.boost > 0) v *= 1.5; if (t.cage > 0) v *= 1.06;
   if (t.surf === 'water') v *= .45; else if (!onRoad(t)) v *= .5; return v;
@@ -454,13 +455,15 @@ function playerFire() {
 }
 
 // ---------- AI: chase a waypoint down the track, on a chosen lane ----------
+// each lap a rival decides whether to line up for a given boost pad
+function seeks(t, z) { const c = t.pads || (t.pads = {}), k = z.seed + ':' + t.lap; if (c[k] === undefined) c[k] = Math.random() < (t.rv && t.rv.boosts || 0); return c[k]; }
 function think(t, dt) {
   const rv = t.rv || { skill: .85, aggro: 0, lane: 0, name: 'RED' }, sp = Math.hypot(t.vx, t.vy); let lane = rv.lane, brk = 0, thr = 1;
   const yellow = rv.name === 'YELLOW';
   // look for things on the road ahead
   let danger = null, dd = 1e9;
   for (const z of T.haz) { const d = loop(z.s - t.s); if (d < -40 || d > 520) continue;
-    if (z.type === 'boost') { if (rv.skill > .6 && d > 60 && Math.abs(z.lat - t.lat) < 60 + d * .35) lane = z.lat; }
+    if (z.type === 'boost') { if (seeks(t, z) && d > 60 && Math.abs(z.lat - t.lat) < 60 + d * .35) lane = z.lat; }
     else if (d < dd) { if (t.ign[z.seed] === undefined || t.ign[z.seed].l !== t.lap) t.ign[z.seed] = { l: t.lap, v: Math.random() > rv.skill }; if (!t.ign[z.seed].v) { danger = z; dd = d; } } }
   for (const i of T.items) { const d = loop(i.s - t.s); if (i.t <= 0 && d > 80 && d < 420 && Math.abs(i.lat - t.lat) < 90 && t.missiles + t.bombs < 3) lane = i.lat; }
   // Yellow leans on whoever is alongside or just ahead
