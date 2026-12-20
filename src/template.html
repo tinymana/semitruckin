@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Semi Truckin'</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0a12;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{display:block;width:min(100vw,177.78vh);height:auto;aspect-ratio:16/9;image-rendering:pixelated;outline:none}
+  .pad{position:fixed;bottom:max(14vh,env(safe-area-inset-bottom));display:none;gap:10px;z-index:2}
+  .pad.l{left:max(14px,env(safe-area-inset-left))} .pad.r{right:max(14px,env(safe-area-inset-right))}
+  .touch .pad{display:flex}
+  .pad button{width:68px;height:68px;border-radius:14px;border:3px solid #fff9;background:#15131fb0;color:#fff;font:bold 15px ui-monospace,Menlo,monospace;touch-action:none;padding:0}
+  .pad button.on{background:#e8433acc}
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720" tabindex="0" aria-label="Semi Truckin' racing game. Arrow keys or WASD to drive, Space to fire, X to switch weapon."></canvas>
+<div class="pad l"><button data-k="left" aria-label="Steer left">&#9664;</button><button data-k="right" aria-label="Steer right">&#9654;</button></div>
+<div class="pad r"><button data-k="swap">SWAP</button><button data-k="fire">FIRE</button><button data-k="down">BRK</button><button data-k="up">GAS</button></div>
+<script>
+const SHEET_SRC = "%%SHEET%%";
+%%GAME%%
+</script>
+</body>
+</html>
